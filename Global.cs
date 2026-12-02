@@ -1384,10 +1384,11 @@ namespace net.vieapps.Services
 		public static void WriteError(this HttpContext context, ILogger logger, Exception exception, RequestInfo requestInfo = null, string message = null, bool writeLogs = true, string logsObjectName = null)
 		{
 			// prepare
-			var code = exception != null ? exception.GetHttpStatusCode() : 500;
 			message = message ?? exception?.Message ?? "Unknown error";
 			var type = exception?.GetTypeName(true) ?? "UnknownException";
+			var code = exception != null ? exception.GetHttpStatusCode() : 500;
 			var correlationID = requestInfo?.CorrelationID ?? context.GetCorrelationID();
+			var jsonFormat = Global.IsDebugStacksEnabled ? Formatting.Indented : Formatting.None;
 			JArray stacks = null;
 
 			if (exception is WampException wampException)
@@ -1414,11 +1415,11 @@ namespace net.vieapps.Services
 					var logs = new List<string> { $"[{type}]: {message}" };
 					stack = "";
 					if (requestInfo != null)
-						stack += "\r\n" + "==> Request: " + requestInfo.ToJson().ToString(Global.IsDebugStacksEnabled ? Formatting.Indented : Formatting.None);
+						stack += "\r\n" + "==> Request: " + requestInfo.ToString(jsonFormat);
 
 					var jsonException = details.InnerJSON;
 					if (jsonException != null)
-						stack += "\r\n" + "==> Response: " + jsonException.ToString(Global.IsDebugStacksEnabled ? Formatting.Indented : Formatting.None);
+						stack += "\r\n" + "==> Response: " + jsonException.AsString(jsonFormat);
 
 					if (exception != null)
 					{
@@ -1446,7 +1447,7 @@ namespace net.vieapps.Services
 					context.WriteLogs(logger, logsObjectName ?? requestInfo?.ObjectName, new List<string>
 					{
 						message,
-						$"Request: {requestInfo?.ToString(Global.IsDebugStacksEnabled ? Formatting.Indented : Formatting.None) ?? "None"}"
+						$"Request: {requestInfo?.ToString(jsonFormat) ?? "None"}"
 					}, exception, Global.ServiceName, LogLevel.Error, correlationID);
 			}
 
