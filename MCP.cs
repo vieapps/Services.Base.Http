@@ -134,11 +134,11 @@ namespace net.vieapps.Services
 				var response = await requestInfo.ProcessRequestAsync(true, cancellationToken).ConfigureAwait(false);
 				settings = response.UpdateMcpSettings();
 				if (Global.IsDebugLogEnabled || context.ContainsKey("x-logs"))
-					await context.WriteLogsAsync("MCP", $"{serviceName} MCP settings{(string.IsNullOrWhiteSpace(systemID) ? "" : $" [{systemID}]")}: {settings?.ToJson()}").ConfigureAwait(false);
+					context.WriteServiceLog("MCP", $"{serviceName} MCP settings{(string.IsNullOrWhiteSpace(systemID) ? "" : $" [{systemID}]")}: {settings?.ToJson()}");
 			}
 			catch (Exception ex)
 			{
-				await context.WriteLogsAsync("MCP", $"{serviceName} MCP settings error => {ex.Message}", ex, Global.ServiceName, LogLevel.Error).ConfigureAwait(false);
+				context.WriteServiceLog("MCP", $"{serviceName} MCP settings error => {ex.Message}", ex, Global.ServiceName, LogLevel.Error);
 			}
 			return settings;
 		}
@@ -315,11 +315,9 @@ namespace net.vieapps.Services
 				["X-Correlation-ID"] = context.GetCorrelationID()
 			};
 
-			return Task.WhenAll
-			(
-				context.WriteAsync(response.ToBytes(Formatting.None), "application/json", headers, cancellationToken),
-				Global.IsDebugLogEnabled || context.ContainsKey("x-logs") ? context.WriteLogsAsync("MCP", $"Response JSON-RPC: {response}") : Task.CompletedTask
-			);
+			if (Global.IsDebugLogEnabled || context.ContainsKey("x-logs"))
+				context.WriteServiceLog("MCP", $"Response JSON-RPC: {response}");
+			return context.WriteAsync(response.ToBytes(Formatting.None), "application/json", headers, cancellationToken);
 		}
 
 		/// <summary>
@@ -430,12 +428,9 @@ namespace net.vieapps.Services
 				["data"] = data
 			};
 
+			context.WriteServiceLog("MCP", message, exception, Global.ServiceName, LogLevel.Error);
 			context.Response.StatusCode = httpStatus;
-			return Task.WhenAll
-			(
-				context.WriteMcpJsonRpcAsync(id, "error", error, cancellationToken),
-				context.WriteLogsAsync("MCP", message, exception, Global.ServiceName, LogLevel.Error)
-			);
+			return context.WriteMcpJsonRpcAsync(id, "error", error, cancellationToken);
 		}
 
 		/// <summary>
@@ -467,11 +462,8 @@ namespace net.vieapps.Services
 					["correlationID"] = context.GetCorrelationID()
 				}
 			};
-			return Task.WhenAll
-			(
-				context.WriteMcpResultAsync(id, result, cancellationToken),
-				context.WriteLogsAsync("MCP", message, exception, Global.ServiceName, LogLevel.Error)
-			);
+			context.WriteServiceLog("MCP", message, exception, Global.ServiceName, LogLevel.Error);
+			return context.WriteMcpResultAsync(id, result, cancellationToken);
 		}
 
 		/// <summary>
@@ -635,7 +627,7 @@ namespace net.vieapps.Services
 				}
 				catch (Exception ex)
 				{
-					await context.WriteLogsAsync("MCP", $"Error occurred while fetching resources => {ex.Message}", ex, Global.ServiceName, LogLevel.Error).ConfigureAwait(false);
+					context.WriteServiceLog("MCP", $"Error occurred while fetching resources => {ex.Message}", ex, Global.ServiceName, LogLevel.Error);
 				}
 			}, true, false).ConfigureAwait(false);
 			resources = resources.OrderByDescending(info => info.LastModified).ToList();
@@ -886,7 +878,7 @@ namespace net.vieapps.Services
 					}
 					return Task.CompletedTask;
 				},
-				exception => context.WriteLogsAsync("MCP", $"Communicating error => {exception.Message}", exception, Global.ServiceName, LogLevel.Error)
+				exception => context.WriteServiceLog("MCP", $"Communicating error => {exception.Message}", exception, Global.ServiceName, LogLevel.Error)
 			);
 
 			try
@@ -947,7 +939,7 @@ namespace net.vieapps.Services
 						throw new UnauthorizedException("Unauthorized: missing or invalid credentials");
 
 					// process the request
-					await context.WriteLogsAsync("MCP", $"Start process request{(Global.IsDebugLogEnabled || context.ContainsKey("x-logs") ? $"\r\nRequest JSON-RPC: {mcpRequest}" : "")}").ConfigureAwait(false);
+					context.WriteServiceLog("MCP", $"Start process request{(Global.IsDebugLogEnabled || context.ContainsKey("x-logs") ? $"\r\nRequest JSON-RPC: {mcpRequest}" : "")}");
 
 					if (mcpMethod.IsEquals("tools/call"))
 						await context.ProcessMcpToolCallRequestAsync(mcpSettings, mcpRequest, cts.Token).ConfigureAwait(false);
@@ -984,7 +976,7 @@ namespace net.vieapps.Services
 				}
 				finally
 				{
-					await context.WriteLogsAsync("MCP", $"End process request - Execution times: {stopwatch.GetElapsedTimes()}").ConfigureAwait(false);
+					context.WriteServiceLog("MCP", $"End process request - Execution times: {stopwatch.GetElapsedTimes()}");
 				}
 		}
 	}

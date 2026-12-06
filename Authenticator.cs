@@ -47,20 +47,20 @@ namespace net.vieapps.Services
 				{
 					await context.AuthenticateRequestAsync(this.AllowOverrideTokenExpires, this.TokenExpiresAfter, this.AllowWebSocketLateVerification, this.RequireAuthenticated).ConfigureAwait(false);
 					if (isDebugLogEnabled && context.IsAuthenticated())
-						await context.WriteLogsAsync("Authentications", $"[AUTH] Request is authenticated [UserID: {context.User.Identity.Name}]\r\n{context.GetSession()?.ToJson()}", null).ConfigureAwait(false);
+						context.WriteServiceLog("Authentications", $"[AUTH] Request is authenticated [UserID: {context.User.Identity.Name}]\r\n{context.GetSession()?.ToJson()}");
 				}
 				catch (Exception ex)
 				{
 					var url = context.GetRequestUrl();
 					var isWebSocketRequest = context.WebSockets.IsWebSocketRequest;
 					if (isDebugLogEnabled || (!url.IsEndsWith(".xml") && !url.IsEndsWith(".json") && !url.IsEndsWith(".txt")))
-						await context.WriteLogsAsync("Authentications",
+						context.WriteServiceLog("Authentications",
 							$"Authentication failed => {ex.Message}" + "\r\n" +
 							$"- {context.Request.Method} {url} (WebSocket: {isWebSocketRequest})" + "\r\n" +
 							$"- IP: {context.GetRemoteIPAddress()}" + "\r\n" +
 							$"- Headers: " + (isDebugLogEnabled ? $"\r\n\t{context.Request.Headers.ToString("\r\n\t", kvp => $"{kvp.Key}: {kvp.Value}")}" : $"{context.GetHeaderParameter("Authorization") ?? context.GetParameter("x-app-token") ?? context.GetParameter("x-temp-token")}") +
 							$"- Session Info: {context.GetSession()?.ToJson()}" + "\r\n"
-						, ex).ConfigureAwait(false);
+						, ex);
 					if (this.StopOnError || isWebSocketRequest)
 					{
 						if (this.ErrorAsJson)
@@ -101,7 +101,7 @@ namespace net.vieapps.Services
 				session.DeviceID = userIdentity.DeviceID;
 				session.User = userIdentity.User;
 				if (isDebugLogEnabled)
-					await context.WriteLogsAsync("Authentications", $"[LOGGED] Start to prepare session of authenticated user [SessionID: {session.SessionID} - UserID: {session.User.ID}]\r\n{session.ToJson()}").ConfigureAwait(false);
+					context.WriteServiceLog("Authentications", $"[LOGGED] Start to prepare session of authenticated user [SessionID: {session.SessionID} - UserID: {session.User.ID}]\r\n{session.ToJson()}");
 
 				var sessionJson = await context.GetSessionAsync(session).ConfigureAwait(false);
 				if (string.IsNullOrWhiteSpace(session.DeviceID) || !session.DeviceID.IsEquals(sessionJson.Get<string>("DeviceID")))
@@ -111,7 +111,7 @@ namespace net.vieapps.Services
 				}
 
 				if (isDebugLogEnabled)
-					await context.WriteLogsAsync("Authentications", $"[LOGGED] Session of authenticated user was prepared [SessionID: {session.SessionID} - UserID: {session.User.ID}]\r\n{session.ToJson()}").ConfigureAwait(false);
+					context.WriteServiceLog("Authentications", $"[LOGGED] Session of authenticated user was prepared [SessionID: {session.SessionID} - UserID: {session.User.ID}]\r\n{session.ToJson()}");
 			}
 
 			// need to authenticate by provided token
@@ -140,7 +140,7 @@ namespace net.vieapps.Services
 							throw new InvalidTokenException("Authorization token is invalid");
 
 						if (isDebugLogEnabled)
-							await context.WriteLogsAsync("Authentications", $"[TOKEN] Prepare authentication token from authorization token => [{authenticateToken}]").ConfigureAwait(false);
+							context.WriteServiceLog("Authentications", $"[TOKEN] Prepare authentication token from authorization token => [{authenticateToken}]");
 
 						RouterRpcGate.Releaser? ticket = null;
 						var stopwatch = Stopwatch.StartNew();
@@ -195,7 +195,7 @@ namespace net.vieapps.Services
 				if (!string.IsNullOrWhiteSpace(authenticateToken))
 				{
 					if (isDebugLogEnabled)
-						await context.WriteLogsAsync("Authentications", $"[TOKEN] Do authenticate => [{authenticateToken}]").ConfigureAwait(false);
+						context.WriteServiceLog("Authentications", $"[TOKEN] Do authenticate => [{authenticateToken}]");
 
 					if (!gotAuthorizationToken)
 					{
@@ -213,7 +213,7 @@ namespace net.vieapps.Services
 
 					context.User = new UserPrincipal(session.User);
 					if (isDebugLogEnabled)
-						await context.WriteLogsAsync("Authentications", $"[TOKEN] Session was authenticated [SessionID: {session.SessionID} - UserID: {session.User.ID}]\r\n{session.ToJson()}").ConfigureAwait(false);
+						context.WriteServiceLog("Authentications", $"[TOKEN] Session was authenticated [SessionID: {session.SessionID} - UserID: {session.User.ID}]\r\n{session.ToJson()}");
 
 					if (!isWebSocketRequest && context.ContainsKey("x-sign-in"))
 						await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, context.User, new AuthenticationProperties { IsPersistent = false }).ConfigureAwait(false);

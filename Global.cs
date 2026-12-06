@@ -899,7 +899,7 @@ namespace net.vieapps.Services
 				}
 				catch (Exception ex)
 				{
-					await context.WriteLogsAsync(logger, objectName, $"Error occurred while checking the existing of a session => {ex.Message}", ex, Global.ServiceName, LogLevel.Error, correlationID).ConfigureAwait(false);
+					context.WriteServiceLog(logger, objectName, $"Error occurred while checking the existing of a session => {ex.Message}", ex, Global.ServiceName, LogLevel.Error, correlationID);
 				}
 			return false;
 		}
@@ -1125,10 +1125,10 @@ namespace net.vieapps.Services
 				if (ex is InvalidTokenSignatureException)
 				{
 					var parts = authenticateToken.ToArray('.', true);
-					await context.WriteLogsAsync("Authentications", $"JWT authenticate token signature is invalid\r\n> Header: {parts[0]}\r\n> Payload: {parts[1]}\r\n> Signature: {parts[2]}\r\n> Sign key: {Global.JWTKey}", null, Global.ServiceName, LogLevel.Error, correlationID).ConfigureAwait(false);
+					context.WriteServiceLog("Authentications", $"JWT authenticate token signature is invalid\r\n> Header: {parts[0]}\r\n> Payload: {parts[1]}\r\n> Signature: {parts[2]}\r\n> Sign key: {Global.JWTKey}", null, Global.ServiceName, LogLevel.Error, correlationID);
 				}
 				else
-					await context.WriteLogsAsync("Authentications", $"JWT authenticate token is invalid ==> {authenticateToken}", ex, Global.ServiceName, LogLevel.Error).ConfigureAwait(false);
+					context.WriteServiceLog("Authentications", $"JWT authenticate token is invalid ==> {authenticateToken}", ex, Global.ServiceName, LogLevel.Error);
 				throw;
 			}
 
@@ -1189,7 +1189,7 @@ namespace net.vieapps.Services
 			// check expiration
 			if (!DateTime.TryParse(sessionJson.Get<string>("ExpiredAt"), out var expiredAt) || expiredAt < DateTime.Now)
 			{
-				await context.WriteLogsAsync("Authentications", $"Session is expired\r\n> Time: {sessionJson.Get<string>("ExpiredAt")}\r\n> {sessionJson}", null, Global.ServiceName, LogLevel.Error).ConfigureAwait(false);
+				context.WriteServiceLog("Authentications", $"Session is expired\r\n> Time: {sessionJson.Get<string>("ExpiredAt")}\r\n> {sessionJson}", null, Global.ServiceName, LogLevel.Error);
 				throw new SessionExpiredException();
 			}
 
@@ -1207,10 +1207,10 @@ namespace net.vieapps.Services
 					var parts = accessToken.ToArray('.', true);
 					var key = ECCsecp256k1.GetPublicKey(Global.ECCKey.GenerateECCPublicKey()).ToHex();
 					var signature = $"{parts[0]}.{parts[1]}".GetHMAC(key, "BLAKE256", false).ToBase64Url(true);
-					await context.WriteLogsAsync("Authentications", $"JWT access token signature is invalid\r\n> Header: {parts[0]}\r\n> Payload: {parts[1]}\r\n> Signature: {parts[2]}\r\n> Sign key: {key}\r\n> Compute signature: {signature}", null, Global.ServiceName, LogLevel.Error).ConfigureAwait(false);
+					context.WriteServiceLog("Authentications", $"JWT access token signature is invalid\r\n> Header: {parts[0]}\r\n> Payload: {parts[1]}\r\n> Signature: {parts[2]}\r\n> Sign key: {key}\r\n> Compute signature: {signature}", null, Global.ServiceName, LogLevel.Error);
 				}
 				else
-					await context.WriteLogsAsync("Authentications", $"JWT access token is invalid ==> {accessToken}", ex, Global.ServiceName, LogLevel.Error).ConfigureAwait(false);
+					context.WriteServiceLog("Authentications", $"JWT access token is invalid ==> {accessToken}", ex, Global.ServiceName, LogLevel.Error);
 				throw;
 			}
 
@@ -1436,7 +1436,7 @@ namespace net.vieapps.Services
 							innerException = innerException.InnerException;
 						}
 					}
-					context.WriteLogs(logger, logsObjectName ?? requestInfo?.ObjectName, logs, exception, Global.ServiceName, LogLevel.Error, correlationID);
+					context.WriteServiceLog(logger, logsObjectName ?? requestInfo?.ObjectName, logs, exception, Global.ServiceName, LogLevel.Error, correlationID);
 				}
 			}
 
@@ -1444,7 +1444,7 @@ namespace net.vieapps.Services
 			{
 				stacks = Global.IsDebugStacksEnabled ? exception?.GetStacks() : null;
 				if (writeLogs && exception != null)
-					context.WriteLogs(logger, logsObjectName ?? requestInfo?.ObjectName, new List<string>
+					context.WriteServiceLog(logger, logsObjectName ?? requestInfo?.ObjectName, new List<string>
 					{
 						message,
 						$"Request: {requestInfo?.ToString(jsonFormat) ?? "None"}"
@@ -1548,7 +1548,7 @@ namespace net.vieapps.Services
 				if (fileInfo == null || !fileInfo.Exists)
 				{
 					if (Global.IsDebugLogEnabled)
-						await context.WriteLogsAsync("Http.Statics", $"The requested file is not found ({requestURI} => {fileInfo?.FullName ?? requestURI.GetRequestPathSegments().Join("/")})").ConfigureAwait(false);
+						context.WriteServiceLog("Http.Statics", $"The requested file is not found ({requestURI} => {fileInfo?.FullName ?? requestURI.GetRequestPathSegments().Join("/")})");
 					throw new FileNotFoundException($"Not Found [{requestURI}]");
 				}
 
@@ -1558,7 +1558,7 @@ namespace net.vieapps.Services
 				{
 					context.SetResponseHeaders((int)HttpStatusCode.NotModified, eTag, fileInfo.LastWriteTimeUtc.ToUnixTimestamp(), "public", context.GetCorrelationID());
 					if (Global.IsDebugLogEnabled)
-						await context.WriteLogsAsync("Http.Statics", $"Success response with status code 304 to reduce traffic ({requestURI} => {fileInfo.FullName} - ETag: {eTag} - Last modified: {fileInfo?.LastWriteTime.ToDTString()})").ConfigureAwait(false);
+						context.WriteServiceLog("Http.Statics", $"Success response with status code 304 to reduce traffic ({requestURI} => {fileInfo.FullName} - ETag: {eTag} - Last modified: {fileInfo?.LastWriteTime.ToDTString()})");
 					return;
 				}
 
@@ -1581,11 +1581,11 @@ namespace net.vieapps.Services
 				};
 				await context.SendFileAsync(fileInfo, headers, context.RequestAborted).ConfigureAwait(false);
 				if (Global.IsDebugLogEnabled)
-					await context.WriteLogsAsync("Http.Statics", $"Success response ({requestURI} => {fileInfo.FullName ?? requestURI.GetRequestPathSegments().Join("/")} [{fileInfo.Length:#,##0} bytes] - ETag: {eTag} - Last modified: {fileInfo.LastWriteTime.ToDTString()})").ConfigureAwait(false);
+					context.WriteServiceLog("Http.Statics", $"Success response ({requestURI} => {fileInfo.FullName ?? requestURI.GetRequestPathSegments().Join("/")} [{fileInfo.Length:#,##0} bytes] - ETag: {eTag} - Last modified: {fileInfo.LastWriteTime.ToDTString()})");
 			}
 			catch (Exception ex)
 			{
-				await context.WriteLogsAsync("Http.Statics", $"Failure response [{requestURI}]", ex).ConfigureAwait(false);
+				context.WriteServiceLog("Http.Statics", $"Failure response [{requestURI}]", ex);
 				context.ShowError(ex.GetHttpStatusCode(), ex.Message, ex.GetTypeName(true), context.GetCorrelationID(), ex, Global.IsDebugLogEnabled);
 			}
 		}
@@ -1605,7 +1605,7 @@ namespace net.vieapps.Services
 				}
 				catch (Exception ex)
 				{
-					await context.WriteLogsAsync("Http.Statics", $"Failure response [{context.GetRequestUri()}]", ex).ConfigureAwait(false);
+					context.WriteServiceLog("Http.Statics", $"Failure response [{context.GetRequestUri()}]", ex);
 					context.ShowError(ex.GetHttpStatusCode(), ex.Message, ex.GetTypeName(true), context.GetCorrelationID(), ex, Global.IsDebugLogEnabled);
 				}
 			else
@@ -1642,11 +1642,11 @@ namespace net.vieapps.Services
 			{
 				await message.SendAsync().ConfigureAwait(false);
 				if (Global.IsDebugResultsEnabled)
-					await Global.WriteLogsAsync(logger ?? Global.Logger, objectName ?? "Http.APIs", $"Successfully send an update message {message.ToJson().ToString(Global.IsDebugLogEnabled ? Formatting.Indented : Formatting.None)}").ConfigureAwait(false);
+					Global.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Http.APIs", $"Successfully send an update message {message.ToJson().ToString(Global.IsDebugLogEnabled ? Formatting.Indented : Formatting.None)}");
 			}
 			catch (Exception ex)
 			{
-				await Global.WriteLogsAsync(logger ?? Global.Logger, objectName ?? "Http.APIs", $"Failure send an update message: {ex.Message} => {message.ToJson().ToString(Formatting.Indented)}", ex).ConfigureAwait(false);
+				Global.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Http.APIs", $"Failure send an update message: {ex.Message} => {message.ToJson().ToString(Formatting.Indented)}", ex);
 			}
 		}
 
@@ -1662,11 +1662,11 @@ namespace net.vieapps.Services
 			{
 				await messages.SendAsync(deviceID, excludedDeviceID).ConfigureAwait(false);
 				if (Global.IsDebugResultsEnabled)
-					await Global.WriteLogsAsync(logger ?? Global.Logger, objectName ?? "Http.APIs", $"Successfully send a collection of update messages\r\n\t{messages.Select(message => message.ToJson().ToString(Formatting.None)).Join("\r\n\t")}").ConfigureAwait(false);
+					Global.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Http.APIs", $"Successfully send a collection of update messages\r\n\t{messages.Select(message => message.ToJson().ToString(Formatting.None)).Join("\r\n\t")}");
 			}
 			catch (Exception ex)
 			{
-				await Global.WriteLogsAsync(logger ?? Global.Logger, objectName ?? "Http.APIs", $"Failure send a collection of update messages: {ex.Message}", ex).ConfigureAwait(false);
+				Global.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Http.APIs", $"Failure send a collection of update messages: {ex.Message}", ex);
 			}
 		}
 		#endregion
@@ -1684,11 +1684,11 @@ namespace net.vieapps.Services
 			{
 				await message.SendAsync().ConfigureAwait(false);
 				if (Global.IsDebugResultsEnabled)
-					await Global.WriteLogsAsync(logger ?? Global.Logger, objectName ?? "Http.APIs", $"Successfully send an inter-communicate message: {message.ToJson().ToString(Global.IsDebugLogEnabled ? Formatting.Indented : Formatting.None)}").ConfigureAwait(false);
+					Global.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Http.APIs", $"Successfully send an inter-communicate message: {message.ToJson().ToString(Global.IsDebugLogEnabled ? Formatting.Indented : Formatting.None)}");
 			}
 			catch (Exception ex)
 			{
-				await Global.WriteLogsAsync(logger ?? Global.Logger, objectName ?? "Http.APIs", $"Failure send an inter-communicate message: {ex.Message}", ex).ConfigureAwait(false);
+				Global.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Http.APIs", $"Failure send an inter-communicate message: {ex.Message}", ex);
 			}
 		}
 
@@ -1704,11 +1704,11 @@ namespace net.vieapps.Services
 			{
 				await messages.SendAsync().ConfigureAwait(false);
 				if (Global.IsDebugResultsEnabled)
-					await Global.WriteLogsAsync(logger ?? Global.Logger, objectName ?? "Http.APIs", $"Successfully send a collection of inter-communicate messages\r\n\t{messages.Select(message => message.ToJson().ToString(Formatting.None)).Join("\r\n\t")}").ConfigureAwait(false);
+					Global.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Http.APIs", $"Successfully send a collection of inter-communicate messages\r\n\t{messages.Select(message => message.ToJson().ToString(Formatting.None)).Join("\r\n\t")}");
 			}
 			catch (Exception ex)
 			{
-				await Global.WriteLogsAsync(logger ?? Global.Logger, objectName ?? "Http.APIs", $"Failure send a collection of inter-communicate messages: {ex.Message}", ex).ConfigureAwait(false);
+				Global.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Http.APIs", $"Failure send a collection of inter-communicate messages: {ex.Message}", ex);
 			}
 		}
 		#endregion
@@ -1777,7 +1777,7 @@ namespace net.vieapps.Services
 			}
 			catch (Exception ex)
 			{
-				await Global.WriteLogsAsync(Global.Logger, objectNameForLogging ?? "Http.APIs", $"Failure send the service info to API Gateway => {ex.Message}", ex).ConfigureAwait(false);
+				Global.WriteServiceLog(Global.Logger, objectNameForLogging ?? "Http.APIs", $"Failure send the service info to API Gateway => {ex.Message}", ex);
 			}
 		}
 
@@ -1834,7 +1834,7 @@ namespace net.vieapps.Services
 				// incoming - on connection established
 				(sender, arguments) =>
 				{
-					Global.WriteLogs("Router", $"The API Gateway incoming channel was established - Session ID: {arguments.SessionId}");
+					Global.WriteServiceLog("Router", $"The API Gateway incoming channel was established - Session ID: {arguments.SessionId}");
 					Router.IncomingChannel.Update(arguments.SessionId, Global.ServiceName, $"Incoming: services.{Global.ServiceName.ToLower()}.http @ {Global.NodeID}", Global.Logger);
 					if (!Router.GotBackupRouter())
 					{
@@ -1844,21 +1844,21 @@ namespace net.vieapps.Services
 					}
 					Global.GatewayCommunicator?.Dispose();
 					Global.GatewayCommunicator = Router.IncomingChannel.Subscribe<CommunicateMessage>("messages.services.apigateway", message => Global.ProcessGatewayMessage(message));
-					Global.WriteLogs("Router", $"The global communicator of API Gateway was subscribed...");
+					Global.WriteServiceLog("Router", $"The global communicator of API Gateway was subscribed...");
 					onIncomingConnectionEstablished?.Invoke(sender, arguments);
 				},
 				// incoming - on connection broken
 				(sender, arguments) =>
 				{
 					var mode = Router.ChannelsAreClosedBySystem || (arguments.CloseType.Equals(SessionCloseType.Goodbye) && "wamp.close.normal".IsEquals(arguments.Reason)) ? "closed" : "broken";
-					Global.WriteLogs("Router", $"The API Gateway incoming channel was {mode} - {arguments.CloseType} ({(string.IsNullOrWhiteSpace(arguments.Reason) ? "Unknown" : arguments.Reason)})");
+					Global.WriteServiceLog("Router", $"The API Gateway incoming channel was {mode} - {arguments.CloseType} ({(string.IsNullOrWhiteSpace(arguments.Reason) ? "Unknown" : arguments.Reason)})");
 				},
 				// incoming - on connection error
-				(sender, arguments) => Global.WriteLogs("Router", $"Got an unexpected error of the API Gateway incoming channel => {arguments.Exception.Message}", arguments.Exception),
+				(sender, arguments) => Global.WriteServiceLog("Router", $"Got an unexpected error of the API Gateway incoming channel => {arguments.Exception.Message}", arguments.Exception),
 				// outgoing - on connection established
 				(sender, arguments) =>
 				{
-					Global.WriteLogs("Router", $"The API Gateway outgoing channel was established - Session ID: {arguments.SessionId}");
+					Global.WriteServiceLog("Router", $"The API Gateway outgoing channel was established - Session ID: {arguments.SessionId}");
 					Router.OutgoingChannel.Update(arguments.SessionId, Global.ServiceName, $"Outgoing: services.{Global.ServiceName.ToLower()}.http @ {Global.NodeID}", Global.Logger);
 					onOutgoingConnectionEstablished?.Invoke(sender, arguments);
 				},
@@ -1866,14 +1866,14 @@ namespace net.vieapps.Services
 				(sender, arguments) =>
 				{
 					var mode = Router.ChannelsAreClosedBySystem || (arguments.CloseType.Equals(SessionCloseType.Goodbye) && "wamp.close.normal".IsEquals(arguments.Reason)) ? "closed" : "broken";
-					Global.WriteLogs("Router", $"The API Gateway outgoing channel was {mode} - {arguments.CloseType} ({(string.IsNullOrWhiteSpace(arguments.Reason) ? "Unknown" : arguments.Reason)})");
+					Global.WriteServiceLog("Router", $"The API Gateway outgoing channel was {mode} - {arguments.CloseType} ({(string.IsNullOrWhiteSpace(arguments.Reason) ? "Unknown" : arguments.Reason)})");
 				},
 				// outgoing - on connection error
-				(sender, arguments) => Global.WriteLogs("Router", $"Got an unexpected error of the API Gateway outgoing channel => {arguments.Exception.Message}", arguments.Exception),
+				(sender, arguments) => Global.WriteServiceLog("Router", $"Got an unexpected error of the API Gateway outgoing channel => {arguments.Exception.Message}", arguments.Exception),
 				// backup - on connection established
 				(sender, arguments) =>
 				{
-					Global.WriteLogs("Router", $"The API Gateway backup channel was established - Session ID: {arguments.SessionId}");
+					Global.WriteServiceLog("Router", $"The API Gateway backup channel was established - Session ID: {arguments.SessionId}");
 					Router.BackupChannel.Update(arguments.SessionId, Global.ServiceName, $"Backup: services.{Global.ServiceName.ToLower()}.http @ {Global.NodeID}", Global.Logger, true);
 					Global.CacheUpdater?.Dispose();
 					Global.CacheUpdater = Router.BackupChannel.AssignProcessL1CacheRequest(Global.Cache, $"{Global.ServiceName}.HTTP", Global.NodeID);
@@ -1884,12 +1884,12 @@ namespace net.vieapps.Services
 				(sender, arguments) =>
 				{
 					var mode = Router.ChannelsAreClosedBySystem || (arguments.CloseType.Equals(SessionCloseType.Goodbye) && "wamp.close.normal".IsEquals(arguments.Reason)) ? "closed" : "broken";
-					Global.WriteLogs("Router", $"The API Gateway backup channel was {mode} - {arguments.CloseType} ({(string.IsNullOrWhiteSpace(arguments.Reason) ? "Unknown" : arguments.Reason)})");
+					Global.WriteServiceLog("Router", $"The API Gateway backup channel was {mode} - {arguments.CloseType} ({(string.IsNullOrWhiteSpace(arguments.Reason) ? "Unknown" : arguments.Reason)})");
 				},
 				// backup - on connection error
-				(sender, arguments) => Global.WriteLogs("Router", $"Got an unexpected error of the API Gateway backup channel => {arguments.Exception.Message}", arguments.Exception),
+				(sender, arguments) => Global.WriteServiceLog("Router", $"Got an unexpected error of the API Gateway backup channel => {arguments.Exception.Message}", arguments.Exception),
 				cts.Token,
-				exception => Global.WriteLogs("Router", $"Error occurred while connecting to API Gateway Router => {exception.Message}", exception)
+				exception => Global.WriteServiceLog("Router", $"Error occurred while connecting to API Gateway Router => {exception.Message}", exception)
 			).ConfigureAwait(false);
 		}
 		/// <summary>
@@ -1911,7 +1911,7 @@ namespace net.vieapps.Services
 				}
 				catch (OperationCanceledException ex)
 				{
-					Global.WriteLogs(UtilityService.NewUUID, $"Canceled => {ex.Message}", ex);
+					Global.WriteServiceLog(UtilityService.NewUUID, $"Canceled => {ex.Message}", ex);
 					if (cts.IsCancellationRequested)
 						onTimeout?.Invoke(ex);
 					else
@@ -1919,7 +1919,7 @@ namespace net.vieapps.Services
 				}
 				catch (Exception ex)
 				{
-					Global.WriteLogs(UtilityService.NewUUID, $"Error => {ex.Message}", ex);
+					Global.WriteServiceLog(UtilityService.NewUUID, $"Error => {ex.Message}", ex);
 					onError?.Invoke(ex);
 				}
 		}
