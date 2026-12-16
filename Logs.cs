@@ -179,285 +179,6 @@ namespace net.vieapps.Services
 			=> Global.WriteServiceLog(Global.Logger, objectName, log, exception, serviceName, mode, correlationID, additional);
 
 		/// <summary>
-		/// Writes the service log into storages
-		/// </summary>
-		/// <param name="context"></param>
-		/// <param name="developerID">The identity of the developer</param>
-		/// <param name="appID">The identity of the app</param>
-		/// <param name="logger">The local logger</param>
-		/// <param name="objectName">The name of object</param>
-		/// <param name="logs">The logs</param>
-		/// <param name="exception">The exception</param>
-		/// <param name="serviceName">The name of service</param>
-		/// <param name="mode">The logging mode</param>
-		/// <param name="correlationID">The correlation identity</param>
-		/// <param name="additional">The additional information</param>
-		/// <returns></returns>
-		[Obsolete("Please change to use 'WriteServiceLog'")]
-		public static Task<bool> WriteLogsAsync(this HttpContext context, string developerID, string appID, ILogger logger, string objectName, List<string> logs, Exception exception = null, string serviceName = null, LogLevel mode = LogLevel.Information, string correlationID = null, string additional = null)
-			=> Task.FromResult(context.WriteServiceLog(logger, developerID, appID, objectName, logs, exception, serviceName, mode, correlationID, additional));
-
-		/// <summary>
-		/// Writes the service log into storages
-		/// </summary>
-		/// <param name="context"></param>
-		/// <param name="logger">The local logger</param>
-		/// <param name="objectName">The name of object</param>
-		/// <param name="logs">The logs</param>
-		/// <param name="exception">The exception</param>
-		/// <param name="serviceName">The name of service</param>
-		/// <param name="mode">The logging mode</param>
-		/// <param name="correlationID">The correlation identity</param>
-		/// <param name="additional">The additional information</param>
-		/// <returns></returns>
-		[Obsolete("Please change to use 'WriteServiceLog'")]
-		public static Task WriteLogsAsync(this HttpContext context, ILogger logger, string objectName, List<string> logs, Exception exception = null, string serviceName = null, LogLevel mode = LogLevel.Information, string correlationID = null, string additional = null)
-		{
-			var session = context?.GetSession();
-			return context.WriteLogsAsync(session?.DeveloperID, session?.AppID, logger, objectName, logs, exception, serviceName, mode, correlationID, additional);
-		}
-
-		/// <summary>
-		/// Writes the service log into storages
-		/// </summary>
-		/// <param name="context"></param>
-		/// <param name="objectName">The name of object</param>
-		/// <param name="logs">The logs</param>
-		/// <param name="exception">The exception</param>
-		/// <param name="serviceName">The name of service</param>
-		/// <param name="mode">The logging mode</param>
-		/// <param name="correlationID">The correlation identity</param>
-		/// <param name="additional">The additional information</param>
-		/// <returns></returns>
-		[Obsolete("Please change to use 'WriteServiceLog'")]
-		public static Task WriteLogsAsync(this HttpContext context, string objectName, List<string> logs, Exception exception = null, string serviceName = null, LogLevel mode = LogLevel.Information, string correlationID = null, string additional = null)
-			=> Global.WriteLogsAsync(context, Global.Logger, objectName, logs, exception, serviceName, mode, correlationID, additional);
-
-		/// <summary>
-		/// Writes the service log into storages
-		/// </summary>
-		/// <param name="context"></param>
-		/// <param name="logger">The local logger</param>
-		/// <param name="objectName">The name of object</param>
-		/// <param name="log">The logs</param>
-		/// <param name="exception">The exception</param>
-		/// <param name="serviceName">The name of service</param>
-		/// <param name="mode">The logging mode</param>
-		/// <param name="correlationID">The correlation identity</param>
-		/// <param name="additional">The additional information</param>
-		/// <returns></returns>
-		[Obsolete("Please change to use 'WriteServiceLog'")]
-		public static Task WriteLogsAsync(this HttpContext context, ILogger logger, string objectName, string log, Exception exception = null, string serviceName = null, LogLevel mode = LogLevel.Information, string correlationID = null, string additional = null)
-			=> Global.WriteLogsAsync(context, logger, objectName, !string.IsNullOrWhiteSpace(log) ? new List<string> { log } : null, exception, serviceName, mode, correlationID, additional);
-
-		/// <summary>
-		/// Writes the service log into storages
-		/// </summary>
-		/// <param name="context"></param>
-		/// <param name="objectName">The name of object</param>
-		/// <param name="log">The logs</param>
-		/// <param name="exception">The error exception</param>
-		/// <param name="serviceName">The name of service</param>
-		/// <param name="mode">The logging mode</param>
-		/// <param name="correlationID">The correlation identity</param>
-		/// <param name="additional">The additional information</param>
-		/// <returns></returns>
-		[Obsolete("Please change to use 'WriteServiceLog'")]
-		public static Task WriteLogsAsync(this HttpContext context, string objectName, string log, Exception exception = null, string serviceName = null, LogLevel mode = LogLevel.Information, string correlationID = null, string additional = null)
-			=> Global.WriteLogsAsync(context, Global.Logger, objectName, log, exception, serviceName, mode, correlationID, additional);
-
-		/// <summary>
-		/// Writes the service log into storages
-		/// </summary>
-		/// <param name="context"></param>
-		/// <param name="logger">The local logger</param>
-		/// <param name="objectName">The name of object</param>
-		/// <param name="logs">The logs</param>
-		/// <param name="exception">The exception</param>
-		/// <param name="serviceName">The name of service</param>
-		/// <param name="mode">The logging mode</param>
-		/// <param name="correlationID">The correlation identity</param>
-		/// <param name="additional">The additional information</param>
-		[Obsolete("Please change to use 'WriteServiceLog'")]
-		public static void WriteLogs(this HttpContext context, ILogger logger, string objectName, List<string> logs, Exception exception = null, string serviceName = null, LogLevel mode = LogLevel.Information, string correlationID = null, string additional = null)
-			=> context.WriteServiceLog(logger, null, null, objectName, logs, exception, serviceName, mode, correlationID, additional);
-
-		/// <summary>
-		/// Writes the service log into storages
-		/// </summary>
-		/// <param name="context"></param>
-		/// <param name="objectName">The name of object</param>
-		/// <param name="logs">The logs</param>
-		/// <param name="exception">The exception</param>
-		/// <param name="serviceName">The name of service</param>
-		/// <param name="mode">The logging mode</param>
-		/// <param name="correlationID">The correlation identity</param>
-		/// <param name="additional">The additional information</param>
-		[Obsolete("Please change to use 'WriteServiceLog'")]
-		public static void WriteLogs(this HttpContext context, string objectName, List<string> logs, Exception exception = null, string serviceName = null, LogLevel mode = LogLevel.Information, string correlationID = null, string additional = null)
-			=> context.WriteServiceLog(Global.Logger, objectName, logs, exception, serviceName, mode, correlationID, additional);
-
-		/// <summary>
-		/// Writes the service log into storages
-		/// </summary>
-		/// <param name="context"></param>
-		/// <param name="logger">The local logger</param>
-		/// <param name="objectName">The name of object</param>
-		/// <param name="log">The logs</param>
-		/// <param name="exception">The error exception</param>
-		/// <param name="serviceName">The name of service</param>
-		/// <param name="mode">The logging mode</param>
-		/// <param name="correlationID">The correlation identity</param>
-		/// <param name="additional">The additional information</param>
-		[Obsolete("Please change to use 'WriteServiceLog'")]
-		public static void WriteLogs(this HttpContext context, ILogger logger, string objectName, string log, Exception exception = null, string serviceName = null, LogLevel mode = LogLevel.Information, string correlationID = null, string additional = null)
-			=> context.WriteServiceLog(logger, objectName, !string.IsNullOrWhiteSpace(log) ? new List<string> { log } : null, exception, serviceName, mode, correlationID, additional);
-
-		/// <summary>
-		/// Writes the service log into storages
-		/// </summary>
-		/// <param name="context"></param>
-		/// <param name="objectName">The name of object</param>
-		/// <param name="log">The logs</param>
-		/// <param name="exception">The error exception</param>
-		/// <param name="serviceName">The name of service</param>
-		/// <param name="mode">The logging mode</param>
-		/// <param name="correlationID">The correlation identity</param>
-		/// <param name="additional">The additional information</param>
-		[Obsolete("Please change to use 'WriteServiceLog'")]
-		public static void WriteLogs(this HttpContext context, string objectName, string log, Exception exception = null, string serviceName = null, LogLevel mode = LogLevel.Information, string correlationID = null, string additional = null)
-			=> context.WriteServiceLog(Global.Logger, objectName, log, exception, serviceName, mode, correlationID, additional);
-
-		/// <summary>
-		/// Writes the service log into storages
-		/// </summary>
-		/// <param name="logger">The local logger</param>
-		/// <param name="objectName">The name of object</param>
-		/// <param name="logs">The logs</param>
-		/// <param name="exception">The exception</param>
-		/// <param name="serviceName">The name of service</param>
-		/// <param name="mode">The logging mode</param>
-		/// <param name="correlationID">The correlation identity</param>
-		/// <param name="additional">The additional information</param>
-		/// <returns></returns>
-		[Obsolete("Please change to use 'WriteServiceLog'")]
-		public static Task WriteLogsAsync(ILogger logger, string objectName, List<string> logs, Exception exception = null, string serviceName = null, LogLevel mode = LogLevel.Information, string correlationID = null, string additional = null)
-		{
-			try
-			{
-				return Global.WriteLogsAsync(Global.CurrentHttpContext, logger, objectName, logs, exception, serviceName, mode, correlationID, additional);
-			}
-			catch
-			{
-				return Task.CompletedTask;
-			}
-		}
-
-		/// <summary>
-		/// Writes the service log into storages
-		/// </summary>
-		/// <param name="objectName">The name of object</param>
-		/// <param name="logs">The logs</param>
-		/// <param name="exception">The exception</param>
-		/// <param name="serviceName">The name of service</param>
-		/// <param name="mode">The logging mode</param>
-		/// <param name="correlationID">The correlation identity</param>
-		/// <param name="additional">The additional information</param>
-		/// <returns></returns>
-		[Obsolete("Please change to use 'WriteServiceLog'")]
-		public static Task WriteLogsAsync(string objectName, List<string> logs, Exception exception = null, string serviceName = null, LogLevel mode = LogLevel.Information, string correlationID = null, string additional = null)
-			=> Global.WriteLogsAsync(Global.Logger, objectName, logs, exception, serviceName, mode, correlationID, additional);
-
-		/// <summary>
-		/// Writes the service log into storages
-		/// </summary>
-		/// <param name="logger">The local logger</param>
-		/// <param name="objectName">The name of object</param>
-		/// <param name="log">The logs</param>
-		/// <param name="exception">The error exception</param>
-		/// <param name="serviceName">The name of service</param>
-		/// <param name="mode">The logging mode</param>
-		/// <param name="correlationID">The correlation identity</param>
-		/// <param name="additional">The additional information</param>
-		/// <returns></returns>
-		[Obsolete("Please change to use 'WriteServiceLog'")]
-		public static Task WriteLogsAsync(ILogger logger, string objectName, string log, Exception exception = null, string serviceName = null, LogLevel mode = LogLevel.Information, string correlationID = null, string additional = null)
-			=> Global.WriteLogsAsync(logger, objectName, !string.IsNullOrWhiteSpace(log) ? new List<string> { log } : null, exception, serviceName, mode, correlationID, additional);
-
-		/// <summary>
-		/// Writes the service log into storages
-		/// </summary>
-		/// <param name="objectName">The name of object</param>
-		/// <param name="log">The logs</param>
-		/// <param name="exception">The error exception</param>
-		/// <param name="serviceName">The name of service</param>
-		/// <param name="mode">The logging mode</param>
-		/// <param name="correlationID">The correlation identity</param>
-		/// <param name="additional">The additional information</param>
-		/// <returns></returns>
-		[Obsolete("Please change to use 'WriteServiceLog'")]
-		public static Task WriteLogsAsync(string objectName, string log, Exception exception = null, string serviceName = null, LogLevel mode = LogLevel.Information, string correlationID = null, string additional = null)
-			=> Global.WriteLogsAsync(Global.Logger, objectName, log, exception, serviceName, mode, correlationID, additional);
-
-		/// <summary>
-		/// Writes the service log into storages
-		/// </summary>
-		/// <param name="logger">The local logger</param>
-		/// <param name="objectName">The name of object</param>
-		/// <param name="logs">The logs</param>
-		/// <param name="exception">The exception</param>
-		/// <param name="serviceName">The name of service</param>
-		/// <param name="mode">The logging mode</param>
-		/// <param name="correlationID">The correlation identity</param>
-		/// <param name="additional">The additional information</param>
-		[Obsolete("Please change to use 'WriteServiceLog'")]
-		public static void WriteLogs(ILogger logger, string objectName, List<string> logs, Exception exception = null, string serviceName = null, LogLevel mode = LogLevel.Information, string correlationID = null, string additional = null)
-			=> Global.WriteServiceLog(Global.CurrentHttpContext, logger, objectName, logs, exception, serviceName, mode, correlationID, additional);
-
-		/// <summary>
-		/// Writes the service log into storages
-		/// </summary>
-		/// <param name="objectName">The name of object</param>
-		/// <param name="logs">The logs</param>
-		/// <param name="exception">The exception</param>
-		/// <param name="serviceName">The name of service</param>
-		/// <param name="mode">The logging mode</param>
-		/// <param name="correlationID">The correlation identity</param>
-		/// <param name="additional">The additional information</param>
-		[Obsolete("Please change to use 'WriteServiceLog'")]
-		public static void WriteLogs(string objectName, List<string> logs, Exception exception = null, string serviceName = null, LogLevel mode = LogLevel.Information, string correlationID = null, string additional = null)
-			=> Global.WriteServiceLog(Global.Logger, objectName, logs, exception, serviceName, mode, correlationID, additional);
-
-		/// <summary>
-		/// Writes the service log into storages
-		/// </summary>
-		/// <param name="logger">The local logger</param>
-		/// <param name="objectName">The name of object</param>
-		/// <param name="log">The logs</param>
-		/// <param name="exception">The error exception</param>
-		/// <param name="serviceName">The name of service</param>
-		/// <param name="mode">The logging mode</param>
-		/// <param name="correlationID">The correlation identity</param>
-		/// <param name="additional">The additional information</param>
-		[Obsolete("Please change to use 'WriteServiceLog'")]
-		public static void WriteLogs(ILogger logger, string objectName, string log, Exception exception = null, string serviceName = null, LogLevel mode = LogLevel.Information, string correlationID = null, string additional = null)
-			=> Global.WriteServiceLog(logger, objectName, !string.IsNullOrWhiteSpace(log) ? new List<string> { log } : null, exception, serviceName, mode, correlationID, additional);
-
-		/// <summary>
-		/// Writes the service log into storages
-		/// </summary>
-		/// <param name="objectName">The name of object</param>
-		/// <param name="log">The logs</param>
-		/// <param name="exception">The error exception</param>
-		/// <param name="serviceName">The name of service</param>
-		/// <param name="mode">The logging mode</param>
-		/// <param name="correlationID">The correlation identity</param>
-		/// <param name="additional">The additional information</param>
-		[Obsolete("Please change to use 'WriteServiceLog'")]
-		public static void WriteLogs(string objectName, string log, Exception exception = null, string serviceName = null, LogLevel mode = LogLevel.Information, string correlationID = null, string additional = null)
-			=> Global.WriteServiceLog(Global.Logger, objectName, log, exception, serviceName, mode, correlationID, additional);
-
-		/// <summary>
 		/// Writes the starting of a visiting log
 		/// </summary>
 		/// <param name="context"></param>
@@ -465,7 +186,7 @@ namespace net.vieapps.Services
 		/// <param name="objectName">The name of object</param>
 		/// <param name="writeHeaders">true to write all headers</param>
 		/// <returns></returns>
-		public static Task WriteVisitStartingLogAsync(this HttpContext context, ILogger logger = null, string objectName = null, bool writeHeaders = false)
+		public static bool WriteVisitStartingLog(this HttpContext context, ILogger logger = null, string objectName = null, bool writeHeaders = false)
 		{
 			var userAgent = context.GetUserAgent();
 			var refererURL = context.GetReferUrl();
@@ -475,7 +196,7 @@ namespace net.vieapps.Services
 			var visitlog = $"Request starting {context.Request.Method} {requestURI} {protocol}\r\n- IP: {ipAddress}{(string.IsNullOrWhiteSpace(userAgent) ? "" : $"\r\n- Agent: {userAgent}")}{(string.IsNullOrWhiteSpace(refererURL) ? "" : $"\r\n- Refer: {refererURL}")}";
 			if (writeHeaders || Global.IsDebugLogEnabled || context.Request.Query.ContainsKey("x-logs"))
 				visitlog += $"\r\n- Headers:\r\n\t{context.Request.Headers.ToString("\r\n\t", kvp => $"{kvp.Key}: {kvp.Value}")}";
-			return Task.FromResult(context.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Http.Visits", visitlog));
+			return context.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Http.Visits", visitlog);
 		}
 
 		/// <summary>
@@ -483,8 +204,8 @@ namespace net.vieapps.Services
 		/// </summary>
 		/// <param name="writeHeaders">true to write all headers</param>
 		/// <returns></returns>
-		public static Task WriteVisitStartingLogAsync(this HttpContext context, bool writeHeaders)
-			=> context.WriteVisitStartingLogAsync(null, null, writeHeaders);
+		public static bool WriteVisitStartingLog(this HttpContext context, bool writeHeaders)
+			=> context.WriteVisitStartingLog(null, null, writeHeaders);
 
 		/// <summary>
 		/// Writes the ending of a visiting log
@@ -493,8 +214,8 @@ namespace net.vieapps.Services
 		/// <param name="logger">The local logger</param>
 		/// <param name="objectName">The name of object</param>
 		/// <returns></returns>
-		public static Task WriteVisitFinishingLogAsync(this HttpContext context, ILogger logger = null, string objectName = null)
-			=> Task.FromResult(context.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Http.Visits", $"Request finished in {context.GetExecutionTimes()}"));
+		public static bool WriteVisitFinishingLog(this HttpContext context, ILogger logger = null, string objectName = null)
+			=> context.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Http.Visits", $"Request finished in {context.GetExecutionTimes()}");
 
 		/// <summary>
 		/// Starts new trace
