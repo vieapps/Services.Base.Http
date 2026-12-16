@@ -8,8 +8,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using WampSharp.V2.Client;
-using WampSharp.V2.Core.Contracts;
 using net.vieapps.Components.Utility;
 using net.vieapps.Components.Security;
 #endregion
@@ -34,119 +32,56 @@ namespace net.vieapps.Services
 		{
 			Exception exception = null;
 			var overallWatch = Stopwatch.StartNew();
-			var callingWatch = Stopwatch.StartNew();
+			var callingWatch = new Stopwatch();
 			var developerID = requestInfo.Session?.DeveloperID ?? context.GetSession(requestInfo.Session?.SessionID, requestInfo.Session?.User)?.DeveloperID;
 			var appID = requestInfo.Session?.AppID ?? context.GetSession(requestInfo.Session?.SessionID, requestInfo.Session?.User)?.AppID;
-			var isDebugLogEnabled = Global.IsDebugResultsEnabled || requestInfo.GetParameter("x-logs") != null || (context?.Request?.Query != null && context.Request.Query.ContainsKey("x-logs"));
+			var isDebugLogEnabled = Global.IsDebugResultsEnabled || requestInfo.ContainsKey("x-logs");
 			var jsonFormat = Global.IsDebugLogEnabled ? Formatting.Indented : Formatting.None;
+
+			void writeLog(string log, Exception ex = null)
+				=> context.WriteServiceLog(logger ?? Global.Logger, developerID, appID, objectName ?? $"Http.{requestInfo.ServiceName}", new List<string> { log }, ex, Global.ServiceName, ex == null ? LogLevel.Information : LogLevel.Error, requestInfo.CorrelationID, ex == null ? null : $"Request: {requestInfo.ToString(jsonFormat)}");
+
 			try
 			{
-				if (isDebugLogEnabled)
-					context.WriteServiceLog(logger ?? Global.Logger, developerID, appID, objectName ?? $"Http.{requestInfo.ServiceName}", new List<string> { $"Start call service {requestInfo.Verb} {requestInfo.GetURI()} - {requestInfo.Session.AppName} ({requestInfo.Session.AppMode.ToLower()} app) - {requestInfo.Session.AppPlatform} @ {requestInfo.Session.IP}" }, null, Global.ServiceName, LogLevel.Information, requestInfo.CorrelationID);
-
-				onStart?.Invoke(requestInfo);
-				callingWatch = Stopwatch.StartNew();
-				var json = await Router.GetService(requestInfo.ServiceName).ProcessRequestAsync(requestInfo, cancellationToken).ConfigureAwait(false);
-				callingWatch.Stop();
-				onSuccess?.Invoke(requestInfo, json);
-
-				if (isDebugLogEnabled || callingWatch.Elapsed.TotalMilliseconds > 1200)
-					context.WriteServiceLog(logger ?? Global.Logger, developerID, appID, objectName ?? $"Http.{requestInfo.ServiceName}", new List<string> {
-						"Call service successful" +
-						(isDebugLogEnabled ? $"\r\n\r\n- Request: {requestInfo.ToString(jsonFormat)}" : "") +
-						(isDebugLogEnabled ? $"\r\n\r\n- Response: {json?.AsString(jsonFormat)}" : "")
-					}, null, Global.ServiceName, LogLevel.Information, requestInfo.CorrelationID);
-
-				return json;
-			}
-			catch (WampSessionNotEstablishedException)
-			{
-				await Task.Delay(UtilityService.GetRandomNumber(567, 789), cancellationToken).ConfigureAwait(false);
-				await Task.WhenAll
+				// call the service (re-call once when the session was not established or the callee was unregistered/disconnected)
+				var json = await requestInfo.CallServiceAsync
 				(
-					Router.IncomingChannelSessionID > 0 ? Task.CompletedTask : Router.IncomingChannel.OpenAsync(cancellationToken),
-					Router.OutgoingChannelSessionID > 0 ? Task.CompletedTask : Router.OutgoingChannel.OpenAsync(cancellationToken)
-				).ConfigureAwait(false);
-				await Task.Delay(UtilityService.GetRandomNumber(567, 789), cancellationToken).ConfigureAwait(false);
-
-				try
-				{
-					context.WriteServiceLog(logger ?? Global.Logger, developerID, appID, objectName ?? $"Http.{requestInfo.ServiceName}", new List<string> {
-						$"Re-try when got error [WampSessionNotEstablishedException]" +
-						$"\r\n- Request: {requestInfo.ToString(jsonFormat)}"
-					}, null, Global.ServiceName, LogLevel.Information, requestInfo.CorrelationID);
-
-					var json = await Router.GetService(requestInfo.ServiceName).ProcessRequestAsync(requestInfo, cancellationToken).ConfigureAwait(false);
-					callingWatch.Stop();
-					onSuccess?.Invoke(requestInfo, json);
-
-					if (isDebugLogEnabled || callingWatch.Elapsed.TotalMilliseconds > 1200)
-						context.WriteServiceLog(logger ?? Global.Logger, developerID, appID, objectName ?? $"Http.{requestInfo.ServiceName}", new List<string> {
-							"Re-call service successful" +
-							(isDebugLogEnabled ? $"\r\n\r\n- Request: {requestInfo.ToString(jsonFormat)}" : "") +
-							(isDebugLogEnabled ? $"\r\n\r\n- Response: {json?.AsString(jsonFormat)}" : "")
-						}, null, Global.ServiceName, LogLevel.Information, requestInfo.CorrelationID);
-
-					return json;
-				}
-				catch (Exception ex)
-				{
-					callingWatch.Stop();
-					exception = ex;
-					onError?.Invoke(requestInfo, ex);
-					throw;
-				}
-			}
-			catch (WampException wampException)
-			{
-				if ("ServiceUnavailableException".IsEquals(wampException.GetDetails(requestInfo).Type))
-					try
+					cancellationToken,
+					_ =>
 					{
-						context.WriteServiceLog(logger ?? Global.Logger, developerID, appID, objectName ?? $"Http.{requestInfo.ServiceName}", new List<string> {
-							$"Re-try when got error [ServiceUnavailableException]" +
-							$"\r\n- Request: {requestInfo.ToString(jsonFormat)}"
-						}, null, Global.ServiceName, LogLevel.Information, requestInfo.CorrelationID);
-
-						var json = await Router.GetService(requestInfo.ServiceName).ProcessRequestAsync(requestInfo, cancellationToken).ConfigureAwait(false);
+						onStart?.Invoke(requestInfo);
+						callingWatch.Start();
+					},
+					(_, result) =>
+					{
 						callingWatch.Stop();
-						onSuccess?.Invoke(requestInfo, json);
-
-						if (isDebugLogEnabled || callingWatch.Elapsed.TotalMilliseconds > 1200)
-							context.WriteServiceLog(logger ?? Global.Logger, developerID, appID, objectName ?? $"Http.{requestInfo.ServiceName}", new List<string> {
-								"Re-call service successful" +
-								(isDebugLogEnabled ? $"\r\n\r\n- Request: {requestInfo.ToString(jsonFormat)}" : "") +
-								(isDebugLogEnabled ? $"\r\n\r\n- Response: {json?.AsString(jsonFormat)}" : "")
-							}, null, Global.ServiceName, LogLevel.Information, requestInfo.CorrelationID);
-
-						return json;
-					}
-					catch (Exception ex)
+						onSuccess?.Invoke(requestInfo, result);
+					},
+					(_, ex) =>
 					{
 						callingWatch.Stop();
 						exception = ex;
 						onError?.Invoke(requestInfo, ex);
-						throw;
-					}
-				else
-				{
-					callingWatch.Stop();
-					exception = wampException;
-					onError?.Invoke(requestInfo, wampException);
-					throw;
-				}
-			}
-			catch (Exception ex)
-			{
-				callingWatch.Stop();
-				exception = ex;
-				onError?.Invoke(requestInfo, ex);
-				throw;
+					},
+					// write all logs when debug is enabled, always write the re-call logs
+					(log, _) =>
+					{
+						if (isDebugLogEnabled || log.IsStartsWith("Re-call"))
+							writeLog(log);
+					},
+					jsonFormat
+				).ConfigureAwait(false);
+
+				if (!isDebugLogEnabled && callingWatch.Elapsed.TotalMilliseconds > 1200)
+					writeLog("Call service successful");
+
+				return json;
 			}
 			finally
 			{
 				overallWatch.Stop();
 				if (isDebugLogEnabled || overallWatch.Elapsed.TotalSeconds > 2)
-					context.WriteServiceLog(logger ?? Global.Logger, developerID, appID, objectName ?? $"Http.{requestInfo.ServiceName}", new List<string> { $"Call service finished in {callingWatch.GetElapsedTimes()} - Overall: {overallWatch.GetElapsedTimes()}" }, exception, Global.ServiceName, exception == null ? LogLevel.Information : LogLevel.Error, requestInfo.CorrelationID, exception == null ? null : $"Request: {requestInfo.ToString(jsonFormat)}");
+					writeLog($"Call service finished in {callingWatch.GetElapsedTimes()} - Overall: {overallWatch.GetElapsedTimes()}", exception);
 			}
 		}
 

@@ -475,7 +475,7 @@ namespace net.vieapps.Services
 			var visitlog = $"Request starting {context.Request.Method} {requestURI} {protocol}\r\n- IP: {ipAddress}{(string.IsNullOrWhiteSpace(userAgent) ? "" : $"\r\n- Agent: {userAgent}")}{(string.IsNullOrWhiteSpace(refererURL) ? "" : $"\r\n- Refer: {refererURL}")}";
 			if (writeHeaders || Global.IsDebugLogEnabled || context.Request.Query.ContainsKey("x-logs"))
 				visitlog += $"\r\n- Headers:\r\n\t{context.Request.Headers.ToString("\r\n\t", kvp => $"{kvp.Key}: {kvp.Value}")}";
-			return context.WriteLogsAsync(logger ?? Global.Logger, objectName ?? "Http.Visits", visitlog);
+			return Task.FromResult(context.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Http.Visits", visitlog));
 		}
 
 		/// <summary>
@@ -494,7 +494,7 @@ namespace net.vieapps.Services
 		/// <param name="objectName">The name of object</param>
 		/// <returns></returns>
 		public static Task WriteVisitFinishingLogAsync(this HttpContext context, ILogger logger = null, string objectName = null)
-			=> context.WriteLogsAsync(logger ?? Global.Logger, objectName ?? "Http.Visits", $"Request finished in {context.GetExecutionTimes()}");
+			=> Task.FromResult(context.WriteServiceLog(logger ?? Global.Logger, objectName ?? "Http.Visits", $"Request finished in {context.GetExecutionTimes()}"));
 
 		/// <summary>
 		/// Starts new trace
