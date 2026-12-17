@@ -11,7 +11,6 @@ using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
@@ -322,20 +321,12 @@ namespace net.vieapps.Services
 				{
 					var networkInfo = proxyIP.ToList("/");
 					if (IPAddress.TryParse(networkInfo[0], out var prefix) && Int32.TryParse(networkInfo[1], out var prefixLength))
-#if NETSTANDARD2_0 || NET8_0
-						options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(prefix, prefixLength));
-#else
 						options.KnownIPNetworks.Add(new System.Net.IPNetwork(prefix, prefixLength));
-#endif
 				}
 				else if (IPAddress.TryParse(proxyIP, out var ipAddress))
 					options.KnownProxies.Add(ipAddress);
 			});
-#if NETSTANDARD2_0 || NET8_0
-			if (options.KnownNetworks.Count > 0 || options.KnownProxies.Count > 0)
-#else
 			if (options.KnownIPNetworks.Count > 0 || options.KnownProxies.Count > 0)
-#endif
 				options.ForwardLimit = null;
 
 			onCompleted?.Invoke(options);
@@ -511,9 +502,7 @@ namespace net.vieapps.Services
 		{
 			options.EnableForHttps = true;
 			options.Providers.Add<ZstdCompressionProvider>();
-#if !NETSTANDARD2_0
 			options.Providers.Add<BrotliCompressionProvider>();
-#endif
 			options.Providers.Add<GzipCompressionProvider>();
 			options.Providers.Add<DeflateCompressionProvider>();
 			options.MimeTypes = "image/bmp,image/x-icon,image/svg+xml,application/rss+xml,application/atom+xml,application/xhtml+xml,application/ld+json,application/pdf,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation".ToArray().Concat(ResponseCompressionDefaults.MimeTypes);
@@ -2259,64 +2248,6 @@ namespace net.vieapps.Services
 		}
 		#endregion
 
-#if NETSTANDARD2_0
-		/// <summary>
-		/// Runs the ASP.NET Core app
-		/// </summary>
-		/// <typeparam name="T"></typeparam>
-		/// <param name="hostBuilder"></param>
-		/// <param name="args">The arguments for running</param>
-		/// <param name="port">The port for listening</param>
-		/// <param name="allowSynchronousIO">Allow synchronous I/O</param>
-		public static void Run<T>(this IWebHostBuilder hostBuilder, string[] args = null, int port = 0, bool allowSynchronousIO = false) where T : class
-		{
-			// prepare the startup class
-			hostBuilder.CaptureStartupErrors(true).UseStartup<T>();
-
-			// prepare the web host
-			if (Global.UseIISInProcess)
-				hostBuilder.UseIIS();
-
-			else
-			{
-				hostBuilder.UseKestrel(options =>
-				{
-					options.AddServerHeader = false;
-					options.AllowSynchronousIO = allowSynchronousIO;
-					options.Limits.MaxRequestBodySize = 1024 * 1024 * Global.MaxRequestBodySize;
-					options.ListenAnyIP(port > IPEndPoint.MinPort && port < IPEndPoint.MaxPort ? port : Global.GetListeningPort(args));
-				});
-				if (Global.UseIISIntegration)
-					hostBuilder.UseIISIntegration();
-			}
-
-			// environment
-			Global.NodeID = Extensions.GetNodeID("true".IsEquals(UtilityService.GetAppSetting("Server:NodeID:UseAppPool")) ? $"{Environment.GetEnvironmentVariable("APP_POOL_ID")}:{AppDomain.CurrentDomain.FriendlyName}" : "");
-			if (Int32.TryParse(UtilityService.GetAppSetting($"{Global.ServiceName}:ThreadPool:Workers"), out var workers) && workers > 0)
-			{
-				ThreadPool.GetMaxThreads(out var maxWorkers, out var _);
-				if (workers > maxWorkers)
-					workers = maxWorkers / 10;
-				ThreadPool.SetMinThreads(workers, workers / 10);
-			}
-
-			// Router RPC Gate
-			Global.RpcGate = new RouterRpcGate(Int32.TryParse(UtilityService.GetAppSetting($"{Global.ServiceName}:RpcGate:Max"), out var value) && value > 0 ? value : 500, Int32.TryParse(UtilityService.GetAppSetting($"{Global.ServiceName}:RpcGate:Timeout"), out value) && value > 0 ? value : 50);
-
-			// statistics & monitors
-			Global.Statistics = new ServiceStatistics();
-			Global.Monitor = "true".IsEquals(UtilityService.GetAppSetting($"{Global.ServiceName}:Monitor"));
-			Global.MonitorCache = "true".IsEquals(UtilityService.GetAppSetting($"{Global.ServiceName}:Monitor:Cache"));
-			Global.MonitorInterval = Int32.TryParse(UtilityService.GetAppSetting($"{Global.ServiceName}:Monitor:Interval"), out value) && value > 0 ? value : 0;
-
-			// build & run the app host
-			using (var app = hostBuilder.Build())
-			{
-				Global.Cache = app.Services.GetService<ICache>() as Cache;
-				app.Run();
-			}
-		}
-#else
 		/// <summary>
 		/// Runs the ASP.NET Core app
 		/// </summary>
@@ -2378,7 +2309,6 @@ namespace net.vieapps.Services
 			Global.Cache = app.Services.GetService<ICache>() as Cache;
 			app.Run();
 		}
-#endif
 
 	}
 
