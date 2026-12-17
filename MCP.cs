@@ -21,9 +21,9 @@ namespace net.vieapps.Services
 {
 	public static class McpHandlerExtensions
 	{
-		static List<string> SupportedProtocolVersions { get; } = new List<string> { "2026-07-28" };
+		static List<string> SupportedProtocolVersions { get; } = ["2026-07-28"];
 
-		static ConcurrentDictionary<string, MCP.Settings> Settings { get; } = new ConcurrentDictionary<string, MCP.Settings>(StringComparer.OrdinalIgnoreCase);
+		static ConcurrentDictionary<string, MCP.Settings> Settings { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
 		/// <summary>
 		/// Gets or Sets the time-to-live (miliseconds)
@@ -478,7 +478,7 @@ namespace net.vieapps.Services
 			if (!string.IsNullOrWhiteSpace(cursor))
 				try
 				{
-					json.Remove(new[] { "Cursor", "cursor" }, _ => json["cursor"] = cursor.FromBase64Url().Decrypt(Global.EncryptionKey).ToBase64Url(true));
+					json.Remove(["Cursor", "cursor"], _ => json["cursor"] = cursor.FromBase64Url().Decrypt(Global.EncryptionKey).ToBase64Url(true));
 				}
 				catch (Exception ex)
 				{
@@ -487,7 +487,7 @@ namespace net.vieapps.Services
 			else
 			{
 				cursor = json.Get<string>("NextCursor") ?? json.Get<string>("nextCursor");
-				json.Remove(new[] { "NextCursor", "nextCursor" });
+				json.Remove(["NextCursor", "nextCursor"]);
 				if (!string.IsNullOrWhiteSpace(cursor))
 					json["nextCursor"] = cursor.FromBase64Url().Encrypt(Global.EncryptionKey).ToBase64Url(true);
 			}
@@ -561,7 +561,7 @@ namespace net.vieapps.Services
 		/// <returns></returns>
 		public static Task ProcessMcpResourceTemplateListRequestAsync(this HttpContext context, MCP.Settings mcpSettings, JObject mcpRequest, CancellationToken cancellationToken)
 		{
-			var resources = mcpSettings.Resources?.OrderBy(kvp => kvp.Key).Select(kvp => kvp.Value).ToList() ?? new List<JObject>();
+			var resources = mcpSettings.Resources?.OrderBy(kvp => kvp.Key).Select(kvp => kvp.Value).ToList() ?? [];
 			var resourceTemplates = new JArray();
 			var index = mcpRequest.Get<JObject>("params")?.PrepareMcpCursor()?.Get<string>("cursor")?.FromBase64Url()?.ToJson() is JObject cursor ? cursor.Get<int>("Index") : 0;
 			var max = index + 20;
@@ -715,7 +715,7 @@ namespace net.vieapps.Services
 		/// <returns></returns>
 		public static Task ProcessMcpToolListRequestAsync(this HttpContext context, MCP.Settings mcpSettings, JObject mcpRequest, CancellationToken cancellationToken)
 		{
-			var tools = mcpSettings.Tools?.OrderBy(kvp => kvp.Key).Select(kvp => kvp.Value).ToList() ?? new List<JObject>();
+			var tools = mcpSettings.Tools?.OrderBy(kvp => kvp.Key).Select(kvp => kvp.Value).ToList() ?? [];
 			var index = mcpRequest.Get<JObject>("params")?.PrepareMcpCursor()?.Get<string>("cursor")?.FromBase64Url()?.ToJson() is JObject cursor ? cursor.Get<int>("Index") : 0;
 
 			var toolDefinitions = new JArray();
@@ -823,11 +823,11 @@ namespace net.vieapps.Services
 			if (string.IsNullOrWhiteSpace(subscriptionID))
 				throw new MCP.InvalidRequestException();
 
-			var notifications = mcpRequest.Get<JObject>("params")?.Get<JObject>("notifications") ?? new JObject();
+			var notifications = mcpRequest.Get<JObject>("params")?.Get<JObject>("notifications") ?? new();
 
 			var toolsListChanged = notifications.Get<bool>("toolsListChanged");
 			var resourcesListChanged = notifications.Get<bool>("resourcesListChanged");
-			var resourceURIs = new HashSet<string>(notifications.Get<JArray>("resourceSubscriptions")?.Select(uri => uri?.ToString()).Where(uri => !string.IsNullOrWhiteSpace(uri)) ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+			var resourceURIs = new HashSet<string>(notifications.Get<JArray>("resourceSubscriptions")?.Select(uri => uri?.ToString()).Where(uri => !string.IsNullOrWhiteSpace(uri)) ?? [], StringComparer.OrdinalIgnoreCase);
 
 			while (Router.IncomingChannel == null)
 				await Task.Delay(UtilityService.GetRandomNumber(123, 456), cancellationToken).ConfigureAwait(false);

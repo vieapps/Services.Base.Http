@@ -1,9 +1,9 @@
 ﻿#region Related components
 using System;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Collections.Generic;
-using System.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
@@ -39,7 +39,7 @@ namespace net.vieapps.Services
 			var jsonFormat = Global.IsDebugLogEnabled ? Formatting.Indented : Formatting.None;
 
 			void writeLog(string log, Exception ex = null)
-				=> context.WriteServiceLog(logger ?? Global.Logger, developerID, appID, objectName ?? $"Http.{requestInfo.ServiceName}", new List<string> { log }, ex, Global.ServiceName, ex == null ? LogLevel.Information : LogLevel.Error, requestInfo.CorrelationID, ex == null ? null : $"Request: {requestInfo.ToString(jsonFormat)}");
+				=> context.WriteServiceLog(logger ?? Global.Logger, developerID, appID, objectName ?? $"Http.{requestInfo.ServiceName}", [log], ex, Global.ServiceName, ex == null ? LogLevel.Information : LogLevel.Error, requestInfo.CorrelationID, ex == null ? null : $"Request: {requestInfo.ToString(jsonFormat)}");
 
 			try
 			{

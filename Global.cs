@@ -57,6 +57,11 @@ namespace net.vieapps.Services
 		}
 
 		/// <summary>
+		/// Gets the additional information (app-pool) for preparing identity of the node
+		/// </summary>
+		static string NodePoolID => "true".IsEquals(UtilityService.GetAppSetting("Server:NodeID:UseAppPool")) ? $"{Environment.GetEnvironmentVariable("APP_POOL_ID")}:{AppDomain.CurrentDomain.FriendlyName}" : "";
+
+		/// <summary>
 		/// Gets or sets the caching storage
 		/// </summary>
 		public static Cache Cache { get; set; }
@@ -1758,11 +1763,11 @@ namespace net.vieapps.Services
 		/// <param name="objectNameForLogging"></param>
 		/// <param name="addHttpSuffix"></param>
 		/// <returns></returns>
-		public static async Task SendServiceInfoAsync(bool available, bool running, string objectNameForLogging = null, bool addHttpSuffix = true)
+		public static void SendServiceInfo(bool available, bool running, string objectNameForLogging = null, bool addHttpSuffix = true)
 		{
 			try
 			{
-				await Extensions.SendServiceInfoAsync($"{Global.ServiceName}{(addHttpSuffix ? ".HTTP" : "")}", new[] { $"/controller-id:{Environment.MachineName.ToLower()}.services.http" }, running, available, Global.CancellationToken).ConfigureAwait(false);
+				Extensions.SendServiceInfo($"{Global.ServiceName}{(addHttpSuffix ? ".HTTP" : "")}", new[] { $"/controller-id:{Extensions.HttpControllerID}", $"/run-pool-id:{Global.NodePoolID.UrlEncode()}" }, running, available);
 			}
 			catch (Exception ex)
 			{
@@ -1773,37 +1778,55 @@ namespace net.vieapps.Services
 		/// <summary>
 		/// Sends service information to API Gateway
 		/// </summary>
+		/// <param name="available"></param>
+		/// <param name="running"></param>
+		/// <param name="objectNameForLogging"></param>
+		/// <param name="addHttpSuffix"></param>
 		/// <returns></returns>
-		public static Task SendServiceInfoAsync(string objectNameForLogging = null, bool addHttpSuffix = true)
-			=> Global.SendServiceInfoAsync(true, true, objectNameForLogging, addHttpSuffix);
+		public static Task SendServiceInfoAsync(bool available, bool running, string objectNameForLogging = null, bool addHttpSuffix = true)
+			=> UtilityService.ExecuteTask(() => Global.SendServiceInfo(available, running, objectNameForLogging, addHttpSuffix), Global.CancellationToken);
 
 		/// <summary>
-		/// Registers the service with API Gateway
+		/// Sends service information to API Gateway
 		/// </summary>
 		/// <returns></returns>
-		public static Task RegisterServiceAsync(string objectNameForLogging = null, bool addHttpSuffix = true)
-			=> Global.SendServiceInfoAsync(objectNameForLogging, addHttpSuffix);
+		public static void SendServiceInfo(string objectNameForLogging = null, bool addHttpSuffix = true)
+			=> Global.SendServiceInfo(true, true, objectNameForLogging, addHttpSuffix);
+
+		/// <summary>
+		/// Sends service information to API Gateway
+		/// </summary>
+		/// <returns></returns>
+		public static Task SendServiceInfoAsync(string objectNameForLogging = null, bool addHttpSuffix = true)
+			=> UtilityService.ExecuteTask(() => Global.SendServiceInfo(objectNameForLogging, addHttpSuffix), Global.CancellationToken);
 
 		/// <summary>
 		/// Registers the service with API Gateway
 		/// </summary>
 		/// <returns></returns>
 		public static void RegisterService(string objectNameForLogging = null, bool addHttpSuffix = true)
-			=> Global.RegisterServiceAsync(objectNameForLogging, addHttpSuffix).Execute(ex => Global.Logger.LogError($"Error occurred while registering the service => {ex.Message}", ex));
+			=> Global.SendServiceInfo(objectNameForLogging, addHttpSuffix);
 
 		/// <summary>
-		/// Unregisters the service with API Gateway
+		/// Registers the service with API Gateway
 		/// </summary>
 		/// <returns></returns>
-		public static Task UnregisterServiceAsync(string objectNameForLogging = null, bool addHttpSuffix = true)
-			=> Global.SendServiceInfoAsync(false, false, objectNameForLogging, addHttpSuffix);
+		public static Task RegisterServiceAsync(string objectNameForLogging = null, bool addHttpSuffix = true)
+			=> UtilityService.ExecuteTask(() => Global.RegisterService(objectNameForLogging, addHttpSuffix), Global.CancellationToken);
 
 		/// <summary>
 		/// Unregisters the service with API Gateway
 		/// </summary>
 		/// <returns></returns>
 		public static void UnregisterService(string objectNameForLogging = null, bool addHttpSuffix = true)
-			=> Global.UnregisterServiceAsync(objectNameForLogging, addHttpSuffix).Execute(true);
+			=> Global.SendServiceInfo(false, false, objectNameForLogging, addHttpSuffix);
+
+		/// <summary>
+		/// Unregisters the service with API Gateway
+		/// </summary>
+		/// <returns></returns>
+		public static Task UnregisterServiceAsync(string objectNameForLogging = null, bool addHttpSuffix = true)
+			=> UtilityService.ExecuteTask(() => Global.UnregisterService(objectNameForLogging, addHttpSuffix), Global.CancellationToken);
 		#endregion
 
 		#region Connect/Disconnect (API Gateway Router)
@@ -1817,7 +1840,7 @@ namespace net.vieapps.Services
 		/// <returns></returns>
 		public static async Task ConnectAsync(Action<object, WampSessionCreatedEventArgs> onIncomingConnectionEstablished, Action<object, WampSessionCreatedEventArgs> onOutgoingConnectionEstablished, Action<object, WampSessionCreatedEventArgs> onBackupConnectionEstablished, CancellationToken cancellationToken)
 		{
-			using (var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, Global.CancellationToken))
+			using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, Global.CancellationToken);
 			await Router.ConnectAsync
 			(
 				// incoming - on connection established
@@ -1893,24 +1916,24 @@ namespace net.vieapps.Services
 
 		static async Task ConnectAsync(Action<object, WampSessionCreatedEventArgs> onIncomingConnectionEstablished, Action<object, WampSessionCreatedEventArgs> onOutgoingConnectionEstablished, Action<object, WampSessionCreatedEventArgs> onBackupConnectionEstablished, int waitingTimes, Action<Exception> onTimeout, Action<Exception> onError)
 		{
-			using (var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(waitingTimes > 0 ? waitingTimes : 6789)))
-				try
-				{
-					await Global.ConnectAsync(onIncomingConnectionEstablished, onOutgoingConnectionEstablished, onBackupConnectionEstablished, cts.Token).ConfigureAwait(false);
-				}
-				catch (OperationCanceledException ex)
-				{
-					Global.WriteServiceLog(UtilityService.NewUUID, $"Canceled => {ex.Message}", ex);
-					if (cts.IsCancellationRequested)
-						onTimeout?.Invoke(ex);
-					else
-						onError?.Invoke(ex);
-				}
-				catch (Exception ex)
-				{
-					Global.WriteServiceLog(UtilityService.NewUUID, $"Error => {ex.Message}", ex);
+			using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(waitingTimes > 0 ? waitingTimes : 6789));
+			try
+			{
+				await Global.ConnectAsync(onIncomingConnectionEstablished, onOutgoingConnectionEstablished, onBackupConnectionEstablished, cts.Token).ConfigureAwait(false);
+			}
+			catch (OperationCanceledException ex)
+			{
+				Global.WriteServiceLog(UtilityService.NewUUID, $"Canceled => {ex.Message}", ex);
+				if (cts.IsCancellationRequested)
+					onTimeout?.Invoke(ex);
+				else
 					onError?.Invoke(ex);
-				}
+			}
+			catch (Exception ex)
+			{
+				Global.WriteServiceLog(UtilityService.NewUUID, $"Error => {ex.Message}", ex);
+				onError?.Invoke(ex);
+			}
 		}
 
 		/// <summary>
@@ -2283,7 +2306,7 @@ namespace net.vieapps.Services
 			}
 
 			// environment
-			Global.NodeID = Extensions.GetNodeID("true".IsEquals(UtilityService.GetAppSetting("Server:NodeID:UseAppPool")) ? $"{Environment.GetEnvironmentVariable("APP_POOL_ID")}:{AppDomain.CurrentDomain.FriendlyName}" : "");
+			Global.NodeID = Extensions.GetNodeID(Global.NodePoolID);
 			if (Int32.TryParse(UtilityService.GetAppSetting($"{Global.ServiceName}:ThreadPool:Workers"), out var workers) && workers > 0)
 			{
 				ThreadPool.GetMaxThreads(out var maxWorkers, out var _);
