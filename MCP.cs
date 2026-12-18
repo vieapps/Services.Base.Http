@@ -478,7 +478,7 @@ namespace net.vieapps.Services
 			if (!string.IsNullOrWhiteSpace(cursor))
 				try
 				{
-					json.Remove(["Cursor", "cursor"], _ => json["cursor"] = cursor.FromBase64Url().Decrypt(Global.EncryptionKey).ToBase64Url(true));
+					json.Remove(["Cursor", "cursor"], _ => json["cursor"] = cursor.ToBase64(false, true).Decrypt(Global.EncryptionKey).ToBase64Url());
 				}
 				catch (Exception ex)
 				{
@@ -777,16 +777,32 @@ namespace net.vieapps.Services
 			if (string.IsNullOrWhiteSpace(serviceName) || string.IsNullOrWhiteSpace(objectName) || string.IsNullOrWhiteSpace(verb))
 				throw new MCP.InvalidParamsException();
 
+			var isSearch = verb.IsEquals("search");
 			var body = mcpRequest.Get<JObject>("params")?.Get<JObject>("arguments")?.PrepareMcpCursor() ?? throw new MCP.InvalidParamsException();
 			var (session, query, headers, extra, correlationID) = context.GetRequestInfoParams(mcpSettings);
-			if (verb.IsEquals("search"))
+			if (isSearch)
+			{
 				query["object-identity"] = "search";
+				var cursor = body.Get<string>("cursor");
+				if (!string.IsNullOrWhiteSpace(cursor))
+				{
+					headers["x-cursor"] = cursor;
+					body.Remove("cursor");
+				}
+			}
 			else if (!verb.IsEquals("create"))
 				query["object-identity"] = body.Get<string>("ID");
 
 			try
 			{
 				var response = await new RequestInfo(session, serviceName, objectName, verb.ToUpper(), query, headers, body.AsString(), extra, correlationID).ProcessRequestAsync(cancellationToken).ConfigureAwait(false) as JObject;
+				if (isSearch && response != null)
+				{
+					var nextCursor = response.Get<string>("Cursor");
+					response.Remove("Cursor");
+					if (!string.IsNullOrWhiteSpace(nextCursor))
+						response["nextCursor"] = nextCursor;
+				}
 				var result = new JObject
 				{
 					["resultType"] = "complete",
